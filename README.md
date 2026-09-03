@@ -20,4 +20,7 @@
 
 ## 项目状态
 
-当前为需求与架构基线，尚未开始业务代码开发。后续先完成 Flutter 和 NestJS 的工程初始化，再按 MVP 需求实现。
+- NestJS API 工程已初始化于 `services/api`
+- 后端在 Node.js 26 下已通过构建和默认测试
+- Flutter 工程待安装 Flutter SDK 后初始化于 `apps/mobile`
+- 业务模块尚未开始开发，将按 MVP 文档实现
