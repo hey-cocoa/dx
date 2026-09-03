@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:google_fonts/google_fonts.dart';
 
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
@@ -117,15 +118,20 @@ class ApiClient {
 class KitchenApp extends StatelessWidget {
   const KitchenApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Kitchen 点单',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff8fc744)),
-      scaffoldBackgroundColor: const Color(0xfff5fbe9),
-      useMaterial3: true,
-    ),
-    home: const LoginPage(),
-  );
+  Widget build(BuildContext context) {
+    final roundedTheme = GoogleFonts.getTextTheme('Noto Sans SC');
+    return MaterialApp(
+      title: 'Kitchen 点单',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff8fc744)),
+        scaffoldBackgroundColor: const Color(0xfff5fbe9),
+        textTheme: roundedTheme,
+        primaryTextTheme: roundedTheme,
+        useMaterial3: true,
+      ),
+      home: const LoginPage(),
+    );
+  }
 }
 
 class LoginPage extends StatefulWidget {
