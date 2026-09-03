@@ -1,6 +1,6 @@
-# 点单 App
+# Kitchen 我的菜
 
-面向个人和朋友聚会使用的多人协作点单 App。参与者必须安装 App，通过二维码、邀请链接或邀请码加入点单房间；项目不处理支付、金额、分账或配送。
+一个展示个人拿手菜的 App。你可以把自己会做的菜整理成菜谱分享，朋友和家人通过邀请码或链接进入后浏览、选择想吃的菜并提交给你。项目不处理支付、金额、分账或配送。
 
 ## 当前方案
 
@@ -9,7 +9,7 @@
 - 后端：NestJS + TypeScript
 - 数据：PostgreSQL + Redis
 - 图片：对象存储
-- 房间邀请：Universal Links / Android App Links + 延迟深度链接
+- 分享邀请：Universal Links / Android App Links + 延迟深度链接
 
 ## 文档
 
@@ -44,4 +44,4 @@ Content-Type: application/json
 {"nickname":"小明"}
 ```
 
-响应中的 `user.id` 当前作为 MVP 请求头 `x-user-id` 使用。订单提交建议同时携带 `idempotency-key`，重复请求会返回同一订单。当前实现使用内存仓储，服务重启后数据会清空；数据库接入将在业务闭环验证后完成。
+响应中的 `user.id` 当前作为 MVP 请求头 `x-user-id` 使用。选择提交建议同时携带 `idempotency-key`，重复请求会返回同一份选择结果。当前实现使用内存仓储，服务重启后数据会清空；数据库接入将在业务闭环验证后完成。

@@ -204,7 +204,7 @@ class KitchenApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final roundedTheme = GoogleFonts.getTextTheme('Noto Sans SC');
     return MaterialApp(
-      title: 'Kitchen 点单',
+      title: 'Kitchen 我的菜',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff8fc744)),
         scaffoldBackgroundColor: const Color(0xfff5fbe9),
@@ -279,12 +279,12 @@ class _LoginPageState extends State<LoginPage> {
               const Icon(Icons.restaurant_menu, size: 64),
               const SizedBox(height: 18),
               Text(
-                'Kitchen 点单',
+                'Kitchen 我的菜',
                 style: Theme.of(context).textTheme.headlineMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              const Text('和朋友一起，把想吃的菜收集起来', textAlign: TextAlign.center),
+              const Text('展示我会做的菜，等你来选', textAlign: TextAlign.center),
               const SizedBox(height: 40),
               TextField(
                 controller: nickname,
@@ -359,7 +359,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> createRoom() async {
-    if (roomName.text.trim().isEmpty) return showMessage('请输入房间名称');
+    if (roomName.text.trim().isEmpty) return showMessage('请输入分享主题');
     setState(() => roomLoading = true);
     try {
       openRoom(await api.createRoom(roomName.text.trim()));
@@ -372,7 +372,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> joinRoom() async {
     if (roomId.text.trim().isEmpty || inviteCode.text.trim().isEmpty) {
-      return showMessage('请输入房间 ID 和邀请码');
+      return showMessage('请输入分享主题 ID 和邀请码');
     }
     setState(() => roomLoading = true);
     try {
@@ -449,10 +449,10 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(width: 10),
                   Text(
                     selectedTab == 0
-                        ? 'Kitchen'
+                        ? 'Kitchen 我的菜'
                         : selectedTab == 1
                         ? '菜品分类'
-                        : '点单房间',
+                        : '我的分享',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ],
@@ -484,7 +484,7 @@ class _HomePageState extends State<HomePage> {
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
-            label: '房间',
+            label: '分享',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
@@ -497,7 +497,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildDiscover() {
-    if (loading) return const KitchenLoading(message: '正在准备今日菜单');
+    if (loading) return const KitchenLoading(message: '正在准备我的菜谱');
     final keyword = search.text.trim().toLowerCase();
     final visibleFeatured = featured.where((raw) {
       if (keyword.isEmpty) return true;
@@ -521,7 +521,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text('今天想吃点什么？', style: TextStyle(color: Color(0xff6d7e6a))),
+          const Text('今天想让我做什么？', style: TextStyle(color: Color(0xff6d7e6a))),
           const SizedBox(height: 18),
           TextField(
             controller: search,
@@ -563,7 +563,7 @@ class _HomePageState extends State<HomePage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Text(
-                        '和朋友一起点',
+                        '来看看我会做什么',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
@@ -572,14 +572,14 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        '创建一个房间，快速收集大家的选择',
+                        '挑一道你想吃的菜，告诉我就好',
                         style: TextStyle(color: Color(0xff587052)),
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(
                         onPressed: () => setState(() => selectedTab = 2),
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('创建点单'),
+                        label: const Text('发起选择'),
                       ),
                     ],
                   ),
@@ -619,7 +619,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 28),
-          _sectionTitle('今日推荐', '换一批', loadCatalog),
+          _sectionTitle('我推荐的菜', '换一批', loadCatalog),
           const SizedBox(height: 14),
           if (visibleFeatured.isEmpty)
             const Padding(
@@ -645,7 +645,7 @@ class _HomePageState extends State<HomePage> {
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
     children: [
       const Text(
-        '找到你想吃的',
+        '看看我会做的',
         style: TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.w800,
@@ -653,7 +653,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       const SizedBox(height: 6),
-      const Text('按场景和品类浏览今日菜单', style: TextStyle(color: Color(0xff6d7e6a))),
+      const Text('按场景和品类浏览我会做的菜', style: TextStyle(color: Color(0xff6d7e6a))),
       const SizedBox(height: 20),
       GridView.builder(
         shrinkWrap: true,
@@ -681,7 +681,7 @@ class _HomePageState extends State<HomePage> {
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
     children: [
       const Text(
-        '点单房间',
+        '菜谱分享',
         style: TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.w800,
@@ -690,7 +690,7 @@ class _HomePageState extends State<HomePage> {
       ),
       const SizedBox(height: 6),
       const Text(
-        '创建一个房间，和朋友一起决定吃什么',
+        '创建一个菜谱分享，让朋友和家人选择想吃的菜',
         style: TextStyle(color: Color(0xff6d7e6a)),
       ),
       const SizedBox(height: 20),
@@ -704,14 +704,14 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              '创建新房间',
+              '创建新的菜谱分享',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: roomName,
               decoration: const InputDecoration(
-                labelText: '房间名称',
+                labelText: '分享主题',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -719,7 +719,7 @@ class _HomePageState extends State<HomePage> {
             FilledButton.icon(
               onPressed: roomLoading ? null : createRoom,
               icon: const Icon(Icons.add),
-              label: const Text('创建点单房间'),
+              label: const Text('创建菜谱分享'),
             ),
           ],
         ),
@@ -735,14 +735,14 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              '加入朋友的房间',
+              '加入朋友的菜谱分享',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: roomId,
               decoration: InputDecoration(
-                labelText: '房间 ID',
+                labelText: '分享主题 ID',
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   onPressed: () => pasteInto(roomId),
@@ -769,7 +769,7 @@ class _HomePageState extends State<HomePage> {
             OutlinedButton.icon(
               onPressed: roomLoading ? null : joinRoom,
               icon: const Icon(Icons.login),
-              label: const Text('加入房间'),
+              label: const Text('查看并选择'),
             ),
           ],
         ),
@@ -800,12 +800,12 @@ class _HomePageState extends State<HomePage> {
       ),
       const SizedBox(height: 4),
       const Text(
-        '轻松点单，和朋友好好吃饭',
+        '把我会做的菜分享给在乎的人',
         textAlign: TextAlign.center,
         style: TextStyle(color: Color(0xff6d7e6a)),
       ),
       const SizedBox(height: 28),
-      _ProfileTile(icon: Icons.history, label: '历史点单'),
+      _ProfileTile(icon: Icons.history, label: '历史分享'),
       _ProfileTile(icon: Icons.notifications_none, label: '通知设置'),
       _ProfileTile(icon: Icons.privacy_tip_outlined, label: '隐私与数据'),
     ],
@@ -879,7 +879,7 @@ class _CatalogItemsPageState extends State<CatalogItemsPage> {
       elevation: 0,
     ),
     body: loading
-        ? const KitchenLoading(message: '正在加载房间')
+        ? const KitchenLoading(message: '正在加载分类菜品')
         : ListView(
             padding: const EdgeInsets.all(20),
             children: [
@@ -1116,7 +1116,7 @@ class _RoomPageState extends State<RoomPage> {
     if (items.isEmpty) return showMessage('请至少选择一道菜');
     try {
       await widget.api.submitOrder(room['id'].toString(), items);
-      showMessage('订单已提交');
+      showMessage('选择已提交给我');
       setState(() => quantities.clear());
     } catch (error) {
       showMessage(error.toString());
@@ -1135,7 +1135,7 @@ class _RoomPageState extends State<RoomPage> {
           children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: '菜品名称'),
+              decoration: const InputDecoration(labelText: '我会做的菜'),
             ),
             TextField(
               controller: description,
@@ -1176,11 +1176,11 @@ class _RoomPageState extends State<RoomPage> {
       showDialog<void>(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('订单汇总'),
+          title: const Text('家人朋友的选择'),
           content: SizedBox(
             width: double.maxFinite,
             child: items.isEmpty
-                ? const Text('还没有订单')
+                ? const Text('还没有人选择菜品')
                 : ListView(
                     shrinkWrap: true,
                     children: items
@@ -1213,7 +1213,7 @@ class _RoomPageState extends State<RoomPage> {
     try {
       await widget.api.closeRoom(room['id'].toString());
       setState(() => room = {...room, 'status': 'CLOSED'});
-      showMessage('点单已关闭');
+      showMessage('选择已关闭');
     } catch (error) {
       showMessage(error.toString());
     }
@@ -1234,22 +1234,22 @@ class _RoomPageState extends State<RoomPage> {
     final isOpen = room['status'] == 'OPEN';
     return Scaffold(
       appBar: AppBar(
-        title: Text(room['name']?.toString() ?? '点单房间'),
+        title: Text(room['name']?.toString() ?? '菜谱分享'),
         actions: [
           IconButton(
             onPressed: showSummary,
-            tooltip: '订单汇总',
+            tooltip: '查看选择汇总',
             icon: const Icon(Icons.summarize),
           ),
           IconButton(
             onPressed: isOpen ? closeRoom : null,
-            tooltip: '关闭点单',
+            tooltip: '关闭选择',
             icon: const Icon(Icons.lock_outline),
           ),
         ],
       ),
       body: loading
-          ? const KitchenLoading(message: '正在加载菜品')
+          ? const KitchenLoading(message: '正在加载我的菜谱')
           : RefreshIndicator(
               onRefresh: load,
               child: ListView(
@@ -1282,21 +1282,32 @@ class _RoomPageState extends State<RoomPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  const Text(
+                    '选择你想让我做的菜，提交后我会按大家的选择准备。',
+                    style: TextStyle(color: Color(0xff587052)),
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('菜单', style: Theme.of(context).textTheme.titleLarge),
+                      Text(
+                        '我会做的菜',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                       TextButton.icon(
                         onPressed: isOpen ? addItem : null,
                         icon: const Icon(Icons.add),
-                        label: const Text('添加菜品'),
+                        label: const Text('添加我的菜'),
                       ),
                     ],
                   ),
                   if (menu.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 30),
-                      child: Text('暂无菜品，请先添加菜单。', textAlign: TextAlign.center),
+                      child: Text(
+                        '还没有添加菜品，先把我会做的菜放进来吧。',
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ...menu.map((raw) {
                     final item = Map<String, dynamic>.from(raw as Map);
@@ -1340,7 +1351,7 @@ class _RoomPageState extends State<RoomPage> {
                   FilledButton.icon(
                     onPressed: isOpen ? submitOrder : null,
                     icon: const Icon(Icons.check),
-                    label: const Text('提交我的订单'),
+                    label: const Text('提交我的选择'),
                   ),
                 ],
               ),
