@@ -1,18 +1,27 @@
-# Mobile App
+# Kitchen 点单 App
 
-这里是 Flutter iOS / Android 客户端目录。
+Flutter iOS / Android 客户端已初始化，并接入后端 MVP API。
 
-当前开发机尚未安装 Flutter SDK，因此暂不生成平台工程。安装 Flutter 后，在仓库根目录执行：
+## 本地运行
+
+先启动 API：
 
 ```bash
-flutter create apps/mobile --org com.hey-cocoa --project-name kitchen
+cd services/api
+npm run start:dev
 ```
 
-生成后保留此目录中的产品代码，并按 [技术架构](../../docs/architecture.md) 接入：
+Android 模拟器运行：
 
-- Riverpod：状态管理
-- GoRouter：路由和 Universal Links / App Links
-- Dio：API 请求
-- SQLite 或 Hive：会话、草稿和待恢复邀请令牌
+```bash
+cd apps/mobile
+flutter run
+```
 
-客户端首批模块：登录、房间、菜单、点单、订单汇总、邀请恢复和个人设置。
+iOS 模拟器或 Windows 桌面运行时，将 API 地址改为本机地址：
+
+```bash
+flutter run -d windows --dart-define=API_BASE_URL=http://127.0.0.1:3000
+```
+
+当前客户端支持快速登录、创建/加入房间、菜单管理、数量选择、提交订单、订单汇总和关闭点单。身份暂时通过后端返回的用户 ID 传递，深度链接和本地会话持久化将在下一阶段接入。
