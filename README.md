@@ -24,3 +24,24 @@
 - 后端在 Node.js 26 下已通过构建和默认测试
 - Flutter 工程待安装 Flutter SDK 后初始化于 `apps/mobile`
 - 业务模块尚未开始开发，将按 MVP 文档实现
+
+## 当前 API 使用
+
+后端启动：
+
+```bash
+cd services/api
+npm install
+npm run start:dev
+```
+
+快速登录：
+
+```http
+POST /auth/quick-login
+Content-Type: application/json
+
+{"nickname":"小明"}
+```
+
+响应中的 `user.id` 当前作为 MVP 请求头 `x-user-id` 使用。订单提交建议同时携带 `idempotency-key`，重复请求会返回同一订单。当前实现使用内存仓储，服务重启后数据会清空；数据库接入将在业务闭环验证后完成。
