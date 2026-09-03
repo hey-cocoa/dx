@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 const apiBaseUrl = String.fromEnvironment(
@@ -152,6 +153,15 @@ class _LoginPageState extends State<LoginPage> {
         SnackBar(content: Text(message.replaceFirst('Exception: ', ''))),
       );
 
+  Future<void> pasteInto(TextEditingController controller) async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text == null) return;
+    controller.text = data!.text!.trim();
+    controller.selection = TextSelection.fromPosition(
+      TextPosition(offset: controller.text.length),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
@@ -257,6 +267,15 @@ class _HomePageState extends State<HomePage> {
         SnackBar(content: Text(message.replaceFirst('Exception: ', ''))),
       );
 
+  Future<void> pasteInto(TextEditingController controller) async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text == null) return;
+    controller.text = data!.text!.trim();
+    controller.selection = TextSelection.fromPosition(
+      TextPosition(offset: controller.text.length),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('你好，${widget.user['nickname']}')),
@@ -283,18 +302,28 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 12),
         TextField(
           controller: roomId,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: '房间 ID',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              onPressed: () => pasteInto(roomId),
+              tooltip: '粘贴',
+              icon: const Icon(Icons.content_paste),
+            ),
           ),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: inviteCode,
           textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: '邀请码',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              onPressed: () => pasteInto(inviteCode),
+              tooltip: '粘贴',
+              icon: const Icon(Icons.content_paste),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -463,6 +492,11 @@ class _RoomPageState extends State<RoomPage> {
         SnackBar(content: Text(message.replaceFirst('Exception: ', ''))),
       );
 
+  Future<void> copyText(String label, String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (mounted) showMessage('$label已复制');
+  }
+
   @override
   Widget build(BuildContext context) {
     final isOpen = room['status'] == 'OPEN';
@@ -495,8 +529,23 @@ class _RoomPageState extends State<RoomPage> {
                       title: Text(
                         '${(room['members'] as List<dynamic>? ?? []).length} 人参与',
                       ),
-                      subtitle: Text(
-                        '状态：${room['status']}\n房间 ID：${room['id']}\n邀请码：${room['inviteCode']}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('状态：${room['status']}'),
+                          _CopyRow(
+                            label: '房间 ID',
+                            value: room['id'].toString(),
+                            onCopy: () =>
+                                copyText('房间 ID', room['id'].toString()),
+                          ),
+                          _CopyRow(
+                            label: '邀请码',
+                            value: room['inviteCode'].toString(),
+                            onCopy: () =>
+                                copyText('邀请码', room['inviteCode'].toString()),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -566,4 +615,34 @@ class _RoomPageState extends State<RoomPage> {
             ),
     );
   }
+}
+
+class _CopyRow extends StatelessWidget {
+  const _CopyRow({
+    required this.label,
+    required this.value,
+    required this.onCopy,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          '$label：$value',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      IconButton(
+        onPressed: onCopy,
+        tooltip: '复制$label',
+        icon: const Icon(Icons.copy, size: 18),
+      ),
+    ],
+  );
 }
