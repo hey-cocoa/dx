@@ -373,13 +373,18 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void openSelection({List<dynamic>? items, String title = '选择想吃的菜'}) =>
+  void openSelection({
+    List<dynamic>? items,
+    String title = '选择想吃的菜',
+    String? initialItemId,
+  }) =>
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => SelectionPage(
             api: api,
             items: items,
             title: title,
+            initialItemId: initialItemId,
             onSubmitted: loadCatalog,
           ),
         ),
@@ -592,7 +597,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(
-                        onPressed: () => openSelection(items: featured),
+                        onPressed: openSelection,
                         icon: const Icon(Icons.restaurant_menu, size: 18),
                         label: const Text('开始点菜'),
                       ),
@@ -650,7 +655,10 @@ class _HomePageState extends State<HomePage> {
               .map(
                 (item) => _FeaturedItem(
                   item: Map<String, dynamic>.from(item as Map),
-                  onTap: () => openSelection(items: [item], title: '选择这道菜'),
+                  onTap: () => openSelection(
+                    title: '选择想吃的菜',
+                    initialItemId: item['id'].toString(),
+                  ),
                 ),
               ),
         ],
@@ -862,12 +870,14 @@ class SelectionPage extends StatefulWidget {
     required this.api,
     this.items,
     this.title = '选择想吃的菜',
+    this.initialItemId,
     this.onSubmitted,
   });
 
   final ApiClient api;
   final List<dynamic>? items;
   final String title;
+  final String? initialItemId;
   final VoidCallback? onSubmitted;
 
   @override
@@ -876,6 +886,7 @@ class SelectionPage extends StatefulWidget {
 
 class _SelectionPageState extends State<SelectionPage> {
   List<dynamic> items = [];
+  List<dynamic> allItems = [];
   final quantities = <String, int>{};
   final notes = <String, TextEditingController>{};
   bool loading = true;
@@ -889,9 +900,8 @@ class _SelectionPageState extends State<SelectionPage> {
 
   Future<void> load() async {
     try {
-      final loaded = widget.items?.isNotEmpty == true
-          ? widget.items!
-          : await widget.api.getCatalogItems();
+      final catalog = await widget.api.getCatalogItems();
+      final loaded = widget.items?.isNotEmpty == true ? widget.items! : catalog;
       final existing = await widget.api.getMyDirectSelection();
       if (!mounted) return;
       if (existing != null) {
@@ -903,8 +913,12 @@ class _SelectionPageState extends State<SelectionPage> {
           if (note.isNotEmpty) notes[id] = TextEditingController(text: note);
         }
       }
+      if (widget.initialItemId != null && (quantities[widget.initialItemId!] ?? 0) == 0) {
+        quantities[widget.initialItemId!] = 1;
+      }
       setState(() {
         items = loaded;
+        allItems = catalog;
         loading = false;
       });
     } catch (error) {
@@ -926,7 +940,7 @@ class _SelectionPageState extends State<SelectionPage> {
   }
 
   Future<void> submit() async {
-    final selected = items.where((raw) {
+    final selected = allItems.where((raw) {
       final id = (raw as Map)['id'].toString();
       return (quantities[id] ?? 0) > 0;
     }).map((raw) {
@@ -1092,8 +1106,9 @@ class _CatalogItemsPageState extends State<CatalogItemsPage> {
                     MaterialPageRoute(
                       builder: (_) => SelectionPage(
                         api: widget.api,
-                        items: [item],
-                        title: '选择这道菜',
+                        items: items,
+                        title: '选择${widget.category['name']}',
+                        initialItemId: item['id'].toString(),
                       ),
                     ),
                   ),
