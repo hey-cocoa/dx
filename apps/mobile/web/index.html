@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Kitchen 点单，和朋友一起轻松决定吃什么。">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -29,10 +29,36 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>kitchen</title>
+  <title>Kitchen 点单</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <div id="app-loading" aria-label="正在加载 Kitchen">
+    <div class="loading-mark">🍽</div>
+    <div class="loading-title">Kitchen</div>
+    <div class="loading-message">正在准备内容</div>
+    <div class="loading-dots"><i></i><i></i><i></i></div>
+  </div>
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #f5fbe9; }
+    #app-loading { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f5fbe9; color: #243a26; font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; transition: opacity .25s ease, visibility .25s ease; }
+    #app-loading.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loading-mark { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 10px 28px rgba(133, 184, 75, .2); font-size: 34px; animation: loading-spin 1.5s linear infinite; }
+    .loading-title { margin-top: 18px; font-size: 24px; font-weight: 800; letter-spacing: .2px; }
+    .loading-message { margin-top: 8px; color: #587052; font-size: 14px; font-weight: 600; }
+    .loading-dots { display: flex; gap: 7px; margin-top: 14px; }
+    .loading-dots i { width: 6px; height: 6px; border-radius: 50%; background: #85b84b; animation: loading-dot 1.2s ease-in-out infinite; }
+    .loading-dots i:nth-child(2) { animation-delay: .15s; }
+    .loading-dots i:nth-child(3) { animation-delay: .3s; }
+    @keyframes loading-spin { to { transform: rotate(360deg); } }
+    @keyframes loading-dot { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+  </style>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('app-loading');
+      if (loader) loader.classList.add('is-hidden');
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

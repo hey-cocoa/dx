@@ -12,6 +12,89 @@ const apiBaseUrl = String.fromEnvironment(
 
 void main() => runApp(const KitchenApp());
 
+class KitchenLoading extends StatefulWidget {
+  const KitchenLoading({super.key, this.message = '正在准备内容'});
+
+  final String message;
+
+  @override
+  State<KitchenLoading> createState() => _KitchenLoadingState();
+}
+
+class _KitchenLoadingState extends State<KitchenLoading>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  )..repeat();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(angle: controller.value * 6.28318, child: child),
+          const SizedBox(height: 18),
+          Text(
+            widget.message,
+            style: const TextStyle(
+              color: Color(0xff587052),
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(3, (index) {
+              final phase = (controller.value + index * 0.18) % 1;
+              final opacity = 0.35 + (phase < 0.5 ? phase : 1 - phase) * 1.3;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Opacity(
+                  opacity: opacity.clamp(0.35, 1.0),
+                  child: const CircleAvatar(
+                    radius: 3,
+                    backgroundColor: Color(0xff85b84b),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+      child: Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xff85b84b).withAlpha(45),
+              blurRadius: 18,
+              spreadRadius: 3,
+            ),
+          ],
+        ),
+        child: const Icon(
+          Icons.restaurant_menu,
+          color: Color(0xff85b84b),
+          size: 32,
+        ),
+      ),
+    ),
+  );
+}
+
 class ApiClient {
   ApiClient({required this.userId});
   final String userId;
@@ -414,7 +497,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildDiscover() {
-    if (loading) return const Center(child: CircularProgressIndicator());
+    if (loading) return const KitchenLoading(message: '正在准备今日菜单');
     final keyword = search.text.trim().toLowerCase();
     final visibleFeatured = featured.where((raw) {
       if (keyword.isEmpty) return true;
@@ -796,7 +879,7 @@ class _CatalogItemsPageState extends State<CatalogItemsPage> {
       elevation: 0,
     ),
     body: loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const KitchenLoading(message: '正在加载房间')
         : ListView(
             padding: const EdgeInsets.all(20),
             children: [
@@ -1166,7 +1249,7 @@ class _RoomPageState extends State<RoomPage> {
         ],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const KitchenLoading(message: '正在加载菜品')
           : RefreshIndicator(
               onRefresh: load,
               child: ListView(
