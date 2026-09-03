@@ -17,6 +17,7 @@ import {
   UpdateRoomStatusDto,
 } from './dto';
 import { InviteToken, MenuItem, Order, Room, RoomMember, User } from './ordering.types';
+import { CatalogCategory, CatalogItem } from './catalog.types';
 
 const now = () => new Date().toISOString();
 
@@ -27,6 +28,45 @@ export class OrderingService {
   private readonly menuItems = new Map<string, MenuItem>();
   private readonly orders = new Map<string, Order>();
   private readonly inviteTokens = new Map<string, InviteToken>();
+
+  private readonly catalogCategories: CatalogCategory[] = [
+    { id: 'breakfast', name: '早餐', description: '开启元气一天', icon: 'wb_sunny', accent: '#F7C948' },
+    { id: 'lunch', name: '午餐', description: '工作日能量补给', icon: 'lunch_dining', accent: '#75C267' },
+    { id: 'dinner', name: '晚餐', description: '认真吃顿好饭', icon: 'dinner_dining', accent: '#F38B68' },
+    { id: 'snacks', name: '小吃', description: '随时来点快乐', icon: 'tapas', accent: '#B5D95A' },
+    { id: 'dessert', name: '甜点', description: '给今天加点甜', icon: 'cake', accent: '#E9A9C9' },
+    { id: 'drinks', name: '饮品', description: '清爽解渴时刻', icon: 'local_cafe', accent: '#79C8D8' },
+  ];
+
+  private readonly catalogItems: CatalogItem[] = [
+    { id: 'item-congee', categoryId: 'breakfast', name: '鲜虾粥', description: '鲜虾、干贝与现熬白粥', tags: ['热乎', '清淡'], featured: true },
+    { id: 'item-sandwich', categoryId: 'breakfast', name: '牛油果鸡蛋吐司', description: '全麦吐司搭配水波蛋', tags: ['轻食', '低负担'], featured: true },
+    { id: 'item-rice', categoryId: 'lunch', name: '照烧鸡腿饭', description: '嫩煎鸡腿、温泉蛋和时蔬', tags: ['招牌', '饱腹'], featured: true },
+    { id: 'item-noodle', categoryId: 'lunch', name: '番茄牛腩面', description: '慢炖牛腩配手工面', tags: ['汤面', '暖胃'], featured: false },
+    { id: 'item-hotpot', categoryId: 'dinner', name: '番茄鸳鸯锅', description: '一半浓郁番茄，一半鲜香菌汤', tags: ['聚餐', '多人'], featured: true },
+    { id: 'item-bbq', categoryId: 'dinner', name: '炭烤鸡翅', description: '外焦里嫩，适合分享', tags: ['分享', '烧烤'], featured: false },
+    { id: 'item-dumpling', categoryId: 'snacks', name: '鲜肉锅贴', description: '底部焦脆，肉馅鲜香', tags: ['酥脆', '经典'], featured: true },
+    { id: 'item-fries', categoryId: 'snacks', name: '海盐薯条', description: '现炸薯条配海盐', tags: ['分享', '酥脆'], featured: false },
+    { id: 'item-cake', categoryId: 'dessert', name: '抹茶芝士蛋糕', description: '微苦抹茶与浓郁芝士', tags: ['下午茶', '抹茶'], featured: true },
+    { id: 'item-pudding', categoryId: 'dessert', name: '焦糖布丁', description: '滑嫩布丁与焦糖脆层', tags: ['丝滑', '小份'], featured: false },
+    { id: 'item-coffee', categoryId: 'drinks', name: '拿铁咖啡', description: '醇厚浓缩与绵密奶泡', tags: ['咖啡', '热饮'], featured: true },
+    { id: 'item-tea', categoryId: 'drinks', name: '青提茉莉茶', description: '清新茉莉茶搭配青提果香', tags: ['清爽', '果茶'], featured: false },
+  ];
+
+  getCatalogCategories() {
+    return this.catalogCategories;
+  }
+
+  getCatalogItems(categoryId?: string) {
+    if (categoryId && !this.catalogCategories.some((category) => category.id === categoryId)) {
+      throw new NotFoundException('菜品分类不存在');
+    }
+    return this.catalogItems.filter((item) => !categoryId || item.categoryId === categoryId);
+  }
+
+  getFeaturedCatalogItems() {
+    return this.catalogItems.filter((item) => item.featured);
+  }
 
   quickLogin(input: QuickLoginDto): User {
     const nickname = input.nickname?.trim() || `用户${randomBytes(2).toString('hex')}`;

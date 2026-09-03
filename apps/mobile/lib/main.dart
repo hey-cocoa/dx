@@ -97,6 +97,21 @@ class ApiClient {
       );
   Future<Map<String, dynamic>> closeRoom(String id) async =>
       Map<String, dynamic>.from(await request('POST', '/rooms/$id/close'));
+
+  Future<List<dynamic>> getCatalogCategories() async =>
+      List<dynamic>.from(await request('GET', '/catalog/categories'));
+
+  Future<List<dynamic>> getCatalogItems({
+    String? categoryId,
+  }) async => List<dynamic>.from(
+    await request(
+      'GET',
+      '/catalog/items${categoryId == null ? '' : '?categoryId=$categoryId'}',
+    ),
+  );
+
+  Future<List<dynamic>> getFeaturedCatalogItems() async =>
+      List<dynamic>.from(await request('GET', '/catalog/featured'));
 }
 
 class KitchenApp extends StatelessWidget {
@@ -105,7 +120,8 @@ class KitchenApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Kitchen 点单',
     theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffe06b3c)),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff8fc744)),
+      scaffoldBackgroundColor: const Color(0xfff5fbe9),
       useMaterial3: true,
     ),
     home: const LoginPage(),
@@ -223,17 +239,45 @@ class _HomePageState extends State<HomePage> {
   final roomName = TextEditingController(text: '朋友聚餐');
   final roomId = TextEditingController();
   final inviteCode = TextEditingController();
-  bool loading = false;
+  final search = TextEditingController();
+  List<dynamic> categories = [];
+  List<dynamic> featured = [];
+  int selectedTab = 0;
+  bool loading = true;
+  bool roomLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    loadCatalog();
+  }
+
+  Future<void> loadCatalog() async {
+    try {
+      final results = await Future.wait([
+        api.getCatalogCategories(),
+        api.getFeaturedCatalogItems(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        categories = results[0];
+        featured = results[1];
+        loading = false;
+      });
+    } catch (error) {
+      if (mounted) showMessage(error.toString());
+    }
+  }
 
   Future<void> createRoom() async {
     if (roomName.text.trim().isEmpty) return showMessage('请输入房间名称');
-    setState(() => loading = true);
+    setState(() => roomLoading = true);
     try {
       openRoom(await api.createRoom(roomName.text.trim()));
     } catch (error) {
       showMessage(error.toString());
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) setState(() => roomLoading = false);
     }
   }
 
@@ -241,7 +285,7 @@ class _HomePageState extends State<HomePage> {
     if (roomId.text.trim().isEmpty || inviteCode.text.trim().isEmpty) {
       return showMessage('请输入房间 ID 和邀请码');
     }
-    setState(() => loading = true);
+    setState(() => roomLoading = true);
     try {
       openRoom(
         await api.joinRoom(
@@ -253,7 +297,7 @@ class _HomePageState extends State<HomePage> {
     } catch (error) {
       showMessage(error.toString());
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) setState(() => roomLoading = false);
     }
   }
 
@@ -262,6 +306,7 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => RoomPage(api: api, initialRoom: room),
     ),
   );
+
   void showMessage(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(
         SnackBar(content: Text(message.replaceFirst('Exception: ', ''))),
@@ -276,67 +321,665 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void openCategory(Map<String, dynamic> category) => Navigator.of(context)
+      .push(
+        MaterialPageRoute(
+          builder: (_) => CatalogItemsPage(api: api, category: category),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      _buildDiscover(),
+      _buildCategories(),
+      _buildRooms(),
+      _buildProfile(),
+    ];
+    return Scaffold(
+      backgroundColor: const Color(0xfff5fbe9),
+      appBar: selectedTab == 3
+          ? null
+          : AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              titleSpacing: 20,
+              title: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: const Color(0xffd9efaa),
+                    child: Text(
+                      widget.user['nickname'].toString().characters.first,
+                      style: const TextStyle(
+                        color: Color(0xff355c2d),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    selectedTab == 0
+                        ? 'Kitchen'
+                        : selectedTab == 1
+                        ? '菜品分类'
+                        : '点单房间',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  onPressed: loadCatalog,
+                  tooltip: '刷新',
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+      body: pages[selectedTab],
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.white,
+        selectedIndex: selectedTab,
+        onDestinationSelected: (index) => setState(() => selectedTab = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: '首页',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon: Icon(Icons.grid_view),
+            label: '分类',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: '房间',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: '我的',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDiscover() {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    final keyword = search.text.trim().toLowerCase();
+    final visibleFeatured = featured.where((raw) {
+      if (keyword.isEmpty) return true;
+      final item = Map<String, dynamic>.from(raw as Map);
+      final tags = (item['tags'] as List<dynamic>? ?? []).join(' ');
+      return '${item['name']} ${item['description']} $tags'
+          .toLowerCase()
+          .contains(keyword);
+    }).toList();
+    return RefreshIndicator(
+      onRefresh: loadCatalog,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        children: [
+          Text(
+            '你好，${widget.user['nickname']}',
+            style: const TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              color: Color(0xff243a26),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text('今天想吃点什么？', style: TextStyle(color: Color(0xff6d7e6a))),
+          const SizedBox(height: 18),
+          TextField(
+            controller: search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: '搜索菜品或口味',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        search.clear();
+                        setState(() {});
+                      },
+                      tooltip: '清除',
+                      icon: const Icon(Icons.close),
+                    ),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            height: 190,
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: const Color(0xffdff5b2),
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        '和朋友一起点',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xff24432b),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        '创建一个房间，快速收集大家的选择',
+                        style: TextStyle(color: Color(0xff587052)),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: () => setState(() => selectedTab = 2),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('创建点单'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(180),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.restaurant_menu,
+                    size: 48,
+                    color: Color(0xff79ad35),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          _sectionTitle('按分类找菜', '查看全部', () => setState(() => selectedTab = 1)),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 128,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (_, index) => _CategoryCard(
+                category: Map<String, dynamic>.from(categories[index] as Map),
+                onTap: () => openCategory(
+                  Map<String, dynamic>.from(categories[index] as Map),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
+          _sectionTitle('今日推荐', '换一批', loadCatalog),
+          const SizedBox(height: 14),
+          if (visibleFeatured.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Text(
+                '没有找到匹配的菜品',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xff7c8b77)),
+              ),
+            ),
+          ...visibleFeatured
+              .take(4)
+              .map(
+                (item) =>
+                    _FeaturedItem(item: Map<String, dynamic>.from(item as Map)),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategories() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+    children: [
+      const Text(
+        '找到你想吃的',
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          color: Color(0xff243a26),
+        ),
+      ),
+      const SizedBox(height: 6),
+      const Text('按场景和品类浏览今日菜单', style: TextStyle(color: Color(0xff6d7e6a))),
+      const SizedBox(height: 20),
+      GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: categories.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 14,
+          mainAxisSpacing: 14,
+          childAspectRatio: 1.15,
+        ),
+        itemBuilder: (_, index) {
+          final category = Map<String, dynamic>.from(categories[index] as Map);
+          return _CategoryCard(
+            category: category,
+            large: true,
+            onTap: () => openCategory(category),
+          );
+        },
+      ),
+    ],
+  );
+
+  Widget _buildRooms() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+    children: [
+      const Text(
+        '点单房间',
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          color: Color(0xff243a26),
+        ),
+      ),
+      const SizedBox(height: 6),
+      const Text(
+        '创建一个房间，和朋友一起决定吃什么',
+        style: TextStyle(color: Color(0xff6d7e6a)),
+      ),
+      const SizedBox(height: 20),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '创建新房间',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: roomName,
+              decoration: const InputDecoration(
+                labelText: '房间名称',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: roomLoading ? null : createRoom,
+              icon: const Icon(Icons.add),
+              label: const Text('创建点单房间'),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '加入朋友的房间',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: roomId,
+              decoration: InputDecoration(
+                labelText: '房间 ID',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  onPressed: () => pasteInto(roomId),
+                  tooltip: '粘贴',
+                  icon: const Icon(Icons.content_paste),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: inviteCode,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: '邀请码',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  onPressed: () => pasteInto(inviteCode),
+                  tooltip: '粘贴',
+                  icon: const Icon(Icons.content_paste),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: roomLoading ? null : joinRoom,
+              icon: const Icon(Icons.login),
+              label: const Text('加入房间'),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildProfile() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 36, 20, 28),
+    children: [
+      CircleAvatar(
+        radius: 38,
+        backgroundColor: const Color(0xffd9efaa),
+        child: Text(
+          widget.user['nickname'].toString().characters.first,
+          style: const TextStyle(
+            fontSize: 30,
+            color: Color(0xff355c2d),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Text(
+        widget.user['nickname'].toString(),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 4),
+      const Text(
+        '轻松点单，和朋友好好吃饭',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Color(0xff6d7e6a)),
+      ),
+      const SizedBox(height: 28),
+      _ProfileTile(icon: Icons.history, label: '历史点单'),
+      _ProfileTile(icon: Icons.notifications_none, label: '通知设置'),
+      _ProfileTile(icon: Icons.privacy_tip_outlined, label: '隐私与数据'),
+    ],
+  );
+
+  Widget _sectionTitle(String title, String action, VoidCallback onTap) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          color: Color(0xff243a26),
+        ),
+      ),
+      TextButton(
+        onPressed: onTap,
+        child: Text(action, style: const TextStyle(color: Color(0xff6c9b32))),
+      ),
+    ],
+  );
+}
+
+class CatalogItemsPage extends StatefulWidget {
+  const CatalogItemsPage({
+    super.key,
+    required this.api,
+    required this.category,
+  });
+  final ApiClient api;
+  final Map<String, dynamic> category;
+  @override
+  State<CatalogItemsPage> createState() => _CatalogItemsPageState();
+}
+
+class _CatalogItemsPageState extends State<CatalogItemsPage> {
+  List<dynamic> items = [];
+  bool loading = true;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final result = await widget.api.getCatalogItems(
+        categoryId: widget.category['id'].toString(),
+      );
+      if (mounted) {
+        setState(() {
+          items = result;
+          loading = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('你好，${widget.user['nickname']}')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
+    backgroundColor: const Color(0xfff5fbe9),
+    appBar: AppBar(
+      title: Text(widget.category['name'].toString()),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+    ),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                widget.category['description'].toString(),
+                style: const TextStyle(color: Color(0xff6d7e6a)),
+              ),
+              const SizedBox(height: 20),
+              ...items.map(
+                (item) =>
+                    _FeaturedItem(item: Map<String, dynamic>.from(item as Map)),
+              ),
+            ],
+          ),
+  );
+}
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.category,
+    required this.onTap,
+    this.large = false,
+  });
+  final Map<String, dynamic> category;
+  final VoidCallback onTap;
+  final bool large;
+  @override
+  Widget build(BuildContext context) {
+    final accent = _parseColor(category['accent']?.toString());
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        width: large ? double.infinity : 112,
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: large ? 52 : 42,
+              height: large ? 52 : 42,
+              decoration: BoxDecoration(
+                color: accent.withAlpha(42),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                _categoryIcon(category['icon']?.toString()),
+                color: accent,
+                size: large ? 28 : 23,
+              ),
+            ),
+            Text(
+              category['name'].toString(),
+              style: TextStyle(
+                fontSize: large ? 19 : 16,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xff243a26),
+              ),
+            ),
+            Text(
+              category['description'].toString(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Color(0xff80907b)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeaturedItem extends StatelessWidget {
+  const _FeaturedItem({required this.item});
+  final Map<String, dynamic> item;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
       children: [
-        Text('创建一个点单房间', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        TextField(
-          controller: roomName,
-          decoration: const InputDecoration(
-            labelText: '房间名称',
-            border: OutlineInputBorder(),
+        Container(
+          width: 66,
+          height: 66,
+          decoration: BoxDecoration(
+            color: const Color(0xffeef8dc),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Icon(
+            Icons.restaurant,
+            color: Color(0xff85b84b),
+            size: 30,
           ),
         ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: loading ? null : createRoom,
-          icon: const Icon(Icons.add),
-          label: const Text('创建点单房间'),
-        ),
-        const SizedBox(height: 32),
-        Text('加入朋友的房间', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        TextField(
-          controller: roomId,
-          decoration: InputDecoration(
-            labelText: '房间 ID',
-            border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              onPressed: () => pasteInto(roomId),
-              tooltip: '粘贴',
-              icon: const Icon(Icons.content_paste),
-            ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item['name'].toString(),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xff243a26),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                item['description'].toString(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xff7b8978)),
+              ),
+              const SizedBox(height: 7),
+              Wrap(
+                spacing: 6,
+                children: (item['tags'] as List<dynamic>? ?? [])
+                    .take(2)
+                    .map(
+                      (tag) => Text(
+                        '#$tag',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xff76a33d),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: inviteCode,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(
-            labelText: '邀请码',
-            border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              onPressed: () => pasteInto(inviteCode),
-              tooltip: '粘贴',
-              icon: const Icon(Icons.content_paste),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: loading ? null : joinRoom,
-          icon: const Icon(Icons.login),
-          label: const Text('加入房间'),
-        ),
-        const SizedBox(height: 28),
-        const Text('当前版本支持通过房间 ID 和邀请码加入，深度链接接入后将自动打开对应房间。'),
+        const Icon(Icons.chevron_right, color: Color(0xff9baa92)),
       ],
     ),
   );
+}
+
+class _ProfileTile extends StatelessWidget {
+  const _ProfileTile({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: ListTile(
+      leading: Icon(icon, color: const Color(0xff79a940)),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      trailing: const Icon(Icons.chevron_right),
+    ),
+  );
+}
+
+Color _parseColor(String? value) {
+  final hex = value?.replaceFirst('#', '') ?? '90c940';
+  return Color(int.parse('ff$hex', radix: 16));
+}
+
+IconData _categoryIcon(String? value) {
+  switch (value) {
+    case 'wb_sunny':
+      return Icons.wb_sunny_outlined;
+    case 'lunch_dining':
+      return Icons.lunch_dining;
+    case 'dinner_dining':
+      return Icons.dinner_dining;
+    case 'tapas':
+      return Icons.tapas;
+    case 'cake':
+      return Icons.cake_outlined;
+    case 'local_cafe':
+      return Icons.local_cafe_outlined;
+    default:
+      return Icons.restaurant_menu;
+  }
 }
 
 class RoomPage extends StatefulWidget {

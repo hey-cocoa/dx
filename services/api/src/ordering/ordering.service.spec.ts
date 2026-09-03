@@ -2,6 +2,14 @@ import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { OrderingService } from './ordering.service';
 
 describe('OrderingService', () => {
+  it('returns catalog categories and category items', () => {
+    const service = new OrderingService();
+
+    expect(service.getCatalogCategories()).toHaveLength(6);
+    expect(service.getCatalogItems('dinner').every((item) => item.categoryId === 'dinner')).toBe(true);
+    expect(service.getFeaturedCatalogItems().length).toBeGreaterThan(0);
+  });
+
   it('creates a room, menu item, order and summary', () => {
     const service = new OrderingService();
     const owner = service.quickLogin({ nickname: '小明' });

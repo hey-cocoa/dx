@@ -55,6 +55,9 @@ OperationLog
 
 ```text
 POST   /auth/quick-login
+GET    /catalog/categories
+GET    /catalog/items?categoryId=:categoryId
+GET    /catalog/featured
 POST   /rooms
 GET    /rooms/:roomId
 POST   /rooms/:roomId/join

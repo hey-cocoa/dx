@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, UnauthorizedException } from '@nestjs/common';
 import {
   CreateMenuItemDto,
   CreateOrderDto,
@@ -18,6 +18,24 @@ export class OrderingController {
   @Post('auth/quick-login')
   quickLogin(@Body() body: QuickLoginDto) {
     return { user: this.orderingService.quickLogin(body ?? {}), tokenType: 'user-id' };
+  }
+
+  @Get('catalog/categories')
+  getCatalogCategories(@Headers('x-user-id') userId: string) {
+    this.orderingService.getUser(this.requireUserId(userId));
+    return this.orderingService.getCatalogCategories();
+  }
+
+  @Get('catalog/items')
+  getCatalogItems(@Headers('x-user-id') userId: string, @Query('categoryId') categoryId?: string) {
+    this.orderingService.getUser(this.requireUserId(userId));
+    return this.orderingService.getCatalogItems(categoryId);
+  }
+
+  @Get('catalog/featured')
+  getFeaturedCatalogItems(@Headers('x-user-id') userId: string) {
+    this.orderingService.getUser(this.requireUserId(userId));
+    return this.orderingService.getFeaturedCatalogItems();
   }
 
   @Post('rooms')
