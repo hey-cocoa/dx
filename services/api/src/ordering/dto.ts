@@ -49,3 +49,13 @@ export class UpdateOrderDto {
 export class UpdateRoomStatusDto {
   status!: 'PROCESSING' | 'COMPLETED';
 }
+
+export interface SelectionItemDto {
+  catalogItemId: string;
+  quantity: number;
+  note?: string;
+}
+
+export class CreateSelectionDto {
+  items!: SelectionItemDto[];
+}

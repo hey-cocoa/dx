@@ -58,6 +58,8 @@ POST   /auth/quick-login
 GET    /catalog/categories
 GET    /catalog/items?categoryId=:categoryId
 GET    /catalog/featured
+POST   /selections
+GET    /selections/mine
 POST   /rooms
 GET    /rooms/:roomId
 POST   /rooms/:roomId/join

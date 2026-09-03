@@ -8,6 +8,7 @@ import {
   UpdateMenuItemDto,
   UpdateOrderDto,
   UpdateRoomStatusDto,
+  CreateSelectionDto,
 } from './dto';
 import { OrderingService } from './ordering.service';
 
@@ -36,6 +37,16 @@ export class OrderingController {
   getFeaturedCatalogItems(@Headers('x-user-id') userId: string) {
     this.orderingService.getUser(this.requireUserId(userId));
     return this.orderingService.getFeaturedCatalogItems();
+  }
+
+  @Post('selections')
+  createDirectSelection(@Headers('x-user-id') userId: string, @Body() body: CreateSelectionDto) {
+    return this.orderingService.createDirectSelection(this.requireUserId(userId), body);
+  }
+
+  @Get('selections/mine')
+  getMyDirectSelection(@Headers('x-user-id') userId: string) {
+    return this.orderingService.getMyDirectSelection(this.requireUserId(userId));
   }
 
   @Post('rooms')

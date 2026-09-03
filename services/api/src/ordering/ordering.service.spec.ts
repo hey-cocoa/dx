@@ -10,10 +10,24 @@ describe('OrderingService', () => {
     expect(service.getFeaturedCatalogItems().length).toBeGreaterThan(0);
   });
 
+  it('supports submitting a selection without a room', () => {
+    const service = new OrderingService();
+    const user = service.quickLogin({ nickname: '小红' });
+    const item = service.getFeaturedCatalogItems()[0];
+
+    const selection = service.createDirectSelection(user.id, {
+      items: [{ catalogItemId: item.id, quantity: 2, note: '周末想吃' }],
+    });
+
+    expect(selection.items[0]).toMatchObject({ catalogItemId: item.id, quantity: 2, note: '周末想吃' });
+    expect(service.getMyDirectSelection(user.id)?.id).toBe(selection.id);
+  });
+
   it('creates a room, menu item, order and summary', () => {
     const service = new OrderingService();
     const owner = service.quickLogin({ nickname: '小明' });
     const room = service.createRoom(owner.id, { name: '周五聚餐' });
+    expect(service.getMenu(owner.id, room.id).length).toBeGreaterThan(0);
     const item = service.createMenuItem(owner.id, room.id, { name: '宫保鸡丁', options: ['微辣'] });
     const guest = service.quickLogin({ nickname: '小红' });
 

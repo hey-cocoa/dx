@@ -196,6 +196,19 @@ class ApiClient {
 
   Future<List<dynamic>> getFeaturedCatalogItems() async =>
       List<dynamic>.from(await request('GET', '/catalog/featured'));
+
+  Future<Map<String, dynamic>> submitDirectSelection(
+    List<Map<String, dynamic>> items,
+  ) async => Map<String, dynamic>.from(
+        await request('POST', '/selections', body: {'items': items}, extraHeaders: {
+          'idempotency-key': DateTime.now().microsecondsSinceEpoch.toString(),
+        }),
+      );
+
+  Future<Map<String, dynamic>?> getMyDirectSelection() async {
+    final result = await request('GET', '/selections/mine');
+    return result == null ? null : Map<String, dynamic>.from(result);
+  }
 }
 
 class KitchenApp extends StatelessWidget {
@@ -325,12 +338,12 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final ApiClient api = ApiClient(userId: widget.user['id'].toString());
-  final roomName = TextEditingController(text: '朋友聚餐');
   final roomId = TextEditingController();
   final inviteCode = TextEditingController();
   final search = TextEditingController();
   List<dynamic> categories = [];
   List<dynamic> featured = [];
+  Map<String, dynamic>? directSelection;
   int selectedTab = 0;
   bool loading = true;
   bool roomLoading = false;
@@ -346,11 +359,13 @@ class _HomePageState extends State<HomePage> {
       final results = await Future.wait([
         api.getCatalogCategories(),
         api.getFeaturedCatalogItems(),
+        api.getMyDirectSelection(),
       ]);
       if (!mounted) return;
       setState(() {
-        categories = results[0];
-        featured = results[1];
+        categories = results[0] as List<dynamic>;
+        featured = results[1] as List<dynamic>;
+        directSelection = results[2] as Map<String, dynamic>?;
         loading = false;
       });
     } catch (error) {
@@ -358,17 +373,17 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> createRoom() async {
-    if (roomName.text.trim().isEmpty) return showMessage('请输入分享主题');
-    setState(() => roomLoading = true);
-    try {
-      openRoom(await api.createRoom(roomName.text.trim()));
-    } catch (error) {
-      showMessage(error.toString());
-    } finally {
-      if (mounted) setState(() => roomLoading = false);
-    }
-  }
+  void openSelection({List<dynamic>? items, String title = '选择想吃的菜'}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SelectionPage(
+            api: api,
+            items: items,
+            title: title,
+            onSubmitted: loadCatalog,
+          ),
+        ),
+      );
 
   Future<void> joinRoom() async {
     if (roomId.text.trim().isEmpty || inviteCode.text.trim().isEmpty) {
@@ -577,9 +592,9 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(
-                        onPressed: () => setState(() => selectedTab = 2),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('发起选择'),
+                        onPressed: () => openSelection(items: featured),
+                        icon: const Icon(Icons.restaurant_menu, size: 18),
+                        label: const Text('开始点菜'),
                       ),
                     ],
                   ),
@@ -633,8 +648,10 @@ class _HomePageState extends State<HomePage> {
           ...visibleFeatured
               .take(4)
               .map(
-                (item) =>
-                    _FeaturedItem(item: Map<String, dynamic>.from(item as Map)),
+                (item) => _FeaturedItem(
+                  item: Map<String, dynamic>.from(item as Map),
+                  onTap: () => openSelection(items: [item], title: '选择这道菜'),
+                ),
               ),
         ],
       ),
@@ -681,7 +698,7 @@ class _HomePageState extends State<HomePage> {
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
     children: [
       const Text(
-        '菜谱分享',
+        '我的选择',
         style: TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.w800,
@@ -690,40 +707,49 @@ class _HomePageState extends State<HomePage> {
       ),
       const SizedBox(height: 6),
       const Text(
-        '创建一个菜谱分享，让朋友和家人选择想吃的菜',
+        '一个人直接提交，多人时加入分享主题一起查看',
         style: TextStyle(color: Color(0xff6d7e6a)),
       ),
       const SizedBox(height: 20),
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              '创建新的菜谱分享',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: roomName,
-              decoration: const InputDecoration(
-                labelText: '分享主题',
-                border: OutlineInputBorder(),
+      if (directSelection != null)
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('已提交给我', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  TextButton(onPressed: () => openSelection(title: '修改我的选择'), child: const Text('修改')),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: roomLoading ? null : createRoom,
-              icon: const Icon(Icons.add),
-              label: const Text('创建菜谱分享'),
-            ),
-          ],
+              const SizedBox(height: 4),
+              ...((directSelection!['items'] as List<dynamic>? ?? []).map((item) {
+                final data = Map<String, dynamic>.from(item as Map);
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('${data['name']}  × ${data['quantity']}', style: const TextStyle(color: Color(0xff587052))),
+                );
+              })),
+            ],
+          ),
+        )
+      else
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: const Color(0xffe7f6c9), borderRadius: BorderRadius.circular(24)),
+          child: Row(
+            children: [
+              const Expanded(child: Text('还没有提交选择，先挑一道想吃的菜吧', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xff355c2d)))),
+              IconButton(onPressed: () => openSelection(items: featured), tooltip: '开始点菜', icon: const Icon(Icons.arrow_forward, color: Color(0xff6c9b32))),
+            ],
+          ),
         ),
-      ),
       const SizedBox(height: 16),
       Container(
         padding: const EdgeInsets.all(18),
@@ -735,7 +761,7 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              '加入朋友的菜谱分享',
+              '加入多人分享',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
@@ -769,7 +795,7 @@ class _HomePageState extends State<HomePage> {
             OutlinedButton.icon(
               onPressed: roomLoading ? null : joinRoom,
               icon: const Icon(Icons.login),
-              label: const Text('查看并选择'),
+              label: const Text('加入并选择'),
             ),
           ],
         ),
@@ -827,6 +853,161 @@ class _HomePageState extends State<HomePage> {
         child: Text(action, style: const TextStyle(color: Color(0xff6c9b32))),
       ),
     ],
+  );
+}
+
+class SelectionPage extends StatefulWidget {
+  const SelectionPage({
+    super.key,
+    required this.api,
+    this.items,
+    this.title = '选择想吃的菜',
+    this.onSubmitted,
+  });
+
+  final ApiClient api;
+  final List<dynamic>? items;
+  final String title;
+  final VoidCallback? onSubmitted;
+
+  @override
+  State<SelectionPage> createState() => _SelectionPageState();
+}
+
+class _SelectionPageState extends State<SelectionPage> {
+  List<dynamic> items = [];
+  final quantities = <String, int>{};
+  final notes = <String, TextEditingController>{};
+  bool loading = true;
+  bool submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final loaded = widget.items?.isNotEmpty == true
+          ? widget.items!
+          : await widget.api.getCatalogItems();
+      final existing = await widget.api.getMyDirectSelection();
+      if (!mounted) return;
+      if (existing != null) {
+        for (final raw in (existing['items'] as List<dynamic>? ?? [])) {
+          final item = Map<String, dynamic>.from(raw as Map);
+          final id = item['catalogItemId'].toString();
+          quantities[id] = (item['quantity'] as num?)?.toInt() ?? 0;
+          final note = item['note']?.toString() ?? '';
+          if (note.isNotEmpty) notes[id] = TextEditingController(text: note);
+        }
+      }
+      setState(() {
+        items = loaded;
+        loading = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in notes.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    final selected = items.where((raw) {
+      final id = (raw as Map)['id'].toString();
+      return (quantities[id] ?? 0) > 0;
+    }).map((raw) {
+      final item = Map<String, dynamic>.from(raw as Map);
+      final id = item['id'].toString();
+      final note = notes[id]?.text.trim() ?? '';
+      return <String, dynamic>{
+        'catalogItemId': id,
+        'quantity': quantities[id],
+        if (note.isNotEmpty) 'note': note,
+      };
+    }).toList();
+    if (selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请至少选择一道想吃的菜')));
+      return;
+    }
+    setState(() => submitting = true);
+    try {
+      await widget.api.submitDirectSelection(selected);
+      widget.onSubmitted?.call();
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('已提交给我'),
+          content: const Text('我会按照大家的选择准备菜品。需要调整时可以再次进入修改。'),
+          actions: [
+            TextButton(onPressed: () { Navigator.pop(context); Navigator.pop(context); }, child: const Text('完成')),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xfff5fbe9),
+    appBar: AppBar(title: Text(widget.title), backgroundColor: Colors.transparent, elevation: 0),
+    body: loading
+        ? const KitchenLoading(message: '正在准备可选菜品')
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            children: [
+              const Text('选好后直接提交给我，不需要创建房间。', style: TextStyle(color: Color(0xff587052))),
+              const SizedBox(height: 14),
+              ...items.map((raw) {
+                final item = Map<String, dynamic>.from(raw as Map);
+                final id = item['id'].toString();
+                final quantity = quantities[id] ?? 0;
+                final controller = notes.putIfAbsent(id, TextEditingController.new);
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Expanded(child: Text(item['name'].toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                          IconButton(onPressed: quantity > 0 ? () => setState(() => quantities[id] = quantity - 1) : null, icon: const Icon(Icons.remove_circle_outline)),
+                          Text('$quantity', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          IconButton(onPressed: () => setState(() => quantities[id] = quantity + 1), icon: const Icon(Icons.add_circle_outline)),
+                        ]),
+                        Text(item['description'].toString(), style: const TextStyle(color: Color(0xff7b8978))),
+                        if (quantity > 0) ...[
+                          const SizedBox(height: 8),
+                          TextField(controller: controller, decoration: const InputDecoration(labelText: '口味或备注（可选）', isDense: true)),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }),
+              const SizedBox(height: 8),
+              FilledButton.icon(onPressed: submitting ? null : submit, icon: const Icon(Icons.send), label: Text(submitting ? '提交中...' : '提交给我')),
+            ],
+          ),
   );
 }
 
@@ -888,9 +1069,35 @@ class _CatalogItemsPageState extends State<CatalogItemsPage> {
                 style: const TextStyle(color: Color(0xff6d7e6a)),
               ),
               const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: items.isEmpty
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => SelectionPage(
+                              api: widget.api,
+                              items: items,
+                              title: '选择${widget.category['name']}',
+                            ),
+                          ),
+                        ),
+                icon: const Icon(Icons.checklist),
+                label: const Text('选择这些菜'),
+              ),
+              const SizedBox(height: 16),
               ...items.map(
-                (item) =>
-                    _FeaturedItem(item: Map<String, dynamic>.from(item as Map)),
+                (item) => _FeaturedItem(
+                  item: Map<String, dynamic>.from(item as Map),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SelectionPage(
+                        api: widget.api,
+                        items: [item],
+                        title: '选择这道菜',
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -958,17 +1165,18 @@ class _CategoryCard extends StatelessWidget {
 }
 
 class _FeaturedItem extends StatelessWidget {
-  const _FeaturedItem({required this.item});
+  const _FeaturedItem({required this.item, this.onTap});
   final Map<String, dynamic> item;
+  final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(20),
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      child: Row(
       children: [
         Container(
           width: 66,
@@ -1024,6 +1232,7 @@ class _FeaturedItem extends StatelessWidget {
         ),
         const Icon(Icons.chevron_right, color: Color(0xff9baa92)),
       ],
+      ),
     ),
   );
 }
@@ -1291,13 +1500,8 @@ class _RoomPageState extends State<RoomPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '我会做的菜',
+                        '可选菜品',
                         style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      TextButton.icon(
-                        onPressed: isOpen ? addItem : null,
-                        icon: const Icon(Icons.add),
-                        label: const Text('添加我的菜'),
                       ),
                     ],
                   ),
@@ -1305,7 +1509,7 @@ class _RoomPageState extends State<RoomPage> {
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 30),
                       child: Text(
-                        '还没有添加菜品，先把我会做的菜放进来吧。',
+                        '暂时没有可选菜品，请联系分享发起人。',
                         textAlign: TextAlign.center,
                       ),
                     ),

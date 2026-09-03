@@ -15,9 +15,11 @@ import {
   UpdateMenuItemDto,
   UpdateOrderDto,
   UpdateRoomStatusDto,
+  CreateSelectionDto,
 } from './dto';
 import { InviteToken, MenuItem, Order, Room, RoomMember, User } from './ordering.types';
 import { CatalogCategory, CatalogItem } from './catalog.types';
+import { DirectSelection, SelectionItem } from './selection.types';
 
 const now = () => new Date().toISOString();
 
@@ -28,6 +30,7 @@ export class OrderingService {
   private readonly menuItems = new Map<string, MenuItem>();
   private readonly orders = new Map<string, Order>();
   private readonly inviteTokens = new Map<string, InviteToken>();
+  private readonly directSelections = new Map<string, DirectSelection>();
 
   private readonly catalogCategories: CatalogCategory[] = [
     { id: 'breakfast', name: '早餐', description: '开启元气一天', icon: 'wb_sunny', accent: '#F7C948' },
@@ -68,6 +71,48 @@ export class OrderingService {
     return this.catalogItems.filter((item) => item.featured);
   }
 
+  createDirectSelection(userId: string, input: CreateSelectionDto) {
+    const user = this.getUser(userId);
+    if (!Array.isArray(input.items) || input.items.length === 0) {
+      throw new BadRequestException('请至少选择一道想让我做的菜');
+    }
+    const items: SelectionItem[] = input.items.map((selection) => {
+      const catalogItem = this.catalogItems.find((item) => item.id === selection.catalogItemId);
+      if (!catalogItem) throw new BadRequestException('选择中包含不存在的菜品');
+      if (!Number.isInteger(selection.quantity) || selection.quantity < 1 || selection.quantity > 99) {
+        throw new BadRequestException('菜品数量必须是 1 到 99 的整数');
+      }
+      return { catalogItemId: catalogItem.id, name: catalogItem.name, quantity: selection.quantity, note: selection.note?.trim() };
+    });
+    const timestamp = now();
+    const existing = [...this.directSelections.values()].find(
+      (selection) => selection.userId === userId && selection.status === 'SUBMITTED',
+    );
+    if (existing) {
+      existing.items = items;
+      existing.updatedAt = timestamp;
+      return existing;
+    }
+    const selection: DirectSelection = {
+      id: randomUUID(),
+      userId,
+      nickname: user.nickname,
+      items,
+      status: 'SUBMITTED',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    this.directSelections.set(selection.id, selection);
+    return selection;
+  }
+
+  getMyDirectSelection(userId: string) {
+    this.getUser(userId);
+    return [...this.directSelections.values()].find(
+      (selection) => selection.userId === userId && selection.status === 'SUBMITTED',
+    ) ?? null;
+  }
+
   quickLogin(input: QuickLoginDto): User {
     const nickname = input.nickname?.trim() || `用户${randomBytes(2).toString('hex')}`;
     if (nickname.length > 30) {
@@ -103,6 +148,7 @@ export class OrderingService {
       members: new Map([[userId, member]]),
     };
     this.rooms.set(room.id, room);
+    this.seedRoomMenu(room.id);
     return this.serializeRoom(room);
   }
 
@@ -323,6 +369,24 @@ export class OrderingService {
     let code = '';
     do code = randomBytes(4).toString('hex').slice(0, 6).toUpperCase(); while ([...this.rooms.values()].some((room) => room.inviteCode === code));
     return code;
+  }
+
+  private seedRoomMenu(roomId: string) {
+    const timestamp = now();
+    for (const catalogItem of this.catalogItems) {
+      const item: MenuItem = {
+        id: randomUUID(),
+        roomId,
+        name: catalogItem.name,
+        description: catalogItem.description,
+        tags: catalogItem.tags,
+        options: [],
+        available: true,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      this.menuItems.set(item.id, item);
+    }
   }
 
   private serializeRoom(room: Room) {
