@@ -433,7 +433,11 @@ class _HomePageState extends State<HomePage> {
   void openCategory(Map<String, dynamic> category) => Navigator.of(context)
       .push(
         MaterialPageRoute(
-          builder: (_) => CatalogItemsPage(api: api, category: category),
+          builder: (_) => SelectionPage(
+            api: api,
+            categoryId: category['id'].toString(),
+            title: '选择${category['name']}',
+          ),
         ),
       );
 
@@ -869,6 +873,7 @@ class SelectionPage extends StatefulWidget {
     super.key,
     required this.api,
     this.items,
+    this.categoryId,
     this.title = '选择想吃的菜',
     this.initialItemId,
     this.onSubmitted,
@@ -876,6 +881,7 @@ class SelectionPage extends StatefulWidget {
 
   final ApiClient api;
   final List<dynamic>? items;
+  final String? categoryId;
   final String title;
   final String? initialItemId;
   final VoidCallback? onSubmitted;
@@ -901,7 +907,11 @@ class _SelectionPageState extends State<SelectionPage> {
   Future<void> load() async {
     try {
       final catalog = await widget.api.getCatalogItems();
-      final loaded = widget.items?.isNotEmpty == true ? widget.items! : catalog;
+      final loaded = widget.items?.isNotEmpty == true
+          ? widget.items!
+          : widget.categoryId == null
+          ? catalog
+          : await widget.api.getCatalogItems(categoryId: widget.categoryId);
       final existing = await widget.api.getMyDirectSelection();
       if (!mounted) return;
       if (existing != null) {
@@ -983,6 +993,40 @@ class _SelectionPageState extends State<SelectionPage> {
       .map((raw) => Map<String, dynamic>.from(raw as Map))
       .where((item) => (quantities[item['id'].toString()] ?? 0) > 0)
       .toList();
+
+  void showItemDetails(Map<String, dynamic> item) {
+    final tags = (item['tags'] as List<dynamic>? ?? [])
+        .map((tag) => '#${tag.toString()}')
+        .join('  ');
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xfff5fbe9),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item['name'].toString(),
+                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xff243a26)),
+              ),
+              const SizedBox(height: 10),
+              Text(item['description'].toString(), style: const TextStyle(color: Color(0xff587052), fontSize: 15)),
+              if (tags.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(tags, style: const TextStyle(color: Color(0xff76a33d), fontWeight: FontWeight.w600)),
+              ],
+              const SizedBox(height: 20),
+              const Text('点击右侧加号加入本次选择。', style: TextStyle(color: Color(0xff7b8978))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildSelectionBar() {
     final selected = selectedItems;
@@ -1084,12 +1128,27 @@ class _SelectionPageState extends State<SelectionPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          Expanded(child: Text(item['name'].toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => showItemDetails(item),
+                              borderRadius: BorderRadius.circular(10),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                child: Text(item['name'].toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                              ),
+                            ),
+                          ),
                           IconButton(onPressed: quantity > 0 ? () => setState(() => quantities[id] = quantity - 1) : null, icon: const Icon(Icons.remove_circle_outline)),
                           Text('$quantity', style: const TextStyle(fontWeight: FontWeight.w800)),
                           IconButton(onPressed: () => setState(() => quantities[id] = quantity + 1), icon: const Icon(Icons.add_circle_outline)),
                         ]),
-                        Text(item['description'].toString(), style: const TextStyle(color: Color(0xff7b8978))),
+                        InkWell(
+                          onTap: () => showItemDetails(item),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 2, bottom: 2),
+                            child: Text(item['description'].toString(), style: const TextStyle(color: Color(0xff7b8978))),
+                          ),
+                        ),
                         if (quantity > 0) ...[
                           const SizedBox(height: 8),
                           TextField(controller: controller, decoration: const InputDecoration(labelText: '口味或备注（可选）', isDense: true)),
