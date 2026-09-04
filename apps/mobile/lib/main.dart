@@ -979,10 +979,91 @@ class _SelectionPageState extends State<SelectionPage> {
     }
   }
 
+  List<Map<String, dynamic>> get selectedItems => allItems
+      .map((raw) => Map<String, dynamic>.from(raw as Map))
+      .where((item) => (quantities[item['id'].toString()] ?? 0) > 0)
+      .toList();
+
+  Widget _buildSelectionBar() {
+    final selected = selectedItems;
+    final totalQuantity = selected.fold<int>(
+      0,
+      (total, item) => total + (quantities[item['id'].toString()] ?? 0),
+    );
+    return Material(
+      color: Colors.white,
+      elevation: 10,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    selected.isEmpty
+                        ? '还没有选择菜品'
+                        : '已选 ${selected.length} 道菜 · 共 $totalQuantity 份',
+                    style: const TextStyle(
+                      color: Color(0xff243a26),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (selected.isNotEmpty)
+                    TextButton(
+                      onPressed: submitting ? null : submit,
+                      child: Text(submitting ? '提交中...' : '统一提交'),
+                    ),
+                ],
+              ),
+              SizedBox(
+                height: 30,
+                child: selected.isEmpty
+                    ? const Text(
+                        '点击菜品右侧的加号，最后一次性提交给我',
+                        style: TextStyle(color: Color(0xff7b8978)),
+                      )
+                    : ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: selected.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, index) {
+                          final item = selected[index];
+                          final quantity = quantities[item['id'].toString()] ?? 0;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xffeef8dc),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${item['name']} ×$quantity',
+                              style: const TextStyle(
+                                color: Color(0xff587052),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xfff5fbe9),
     appBar: AppBar(title: Text(widget.title), backgroundColor: Colors.transparent, elevation: 0),
+    bottomNavigationBar: loading ? null : _buildSelectionBar(),
     body: loading
         ? const KitchenLoading(message: '正在准备可选菜品')
         : ListView(
@@ -1018,8 +1099,7 @@ class _SelectionPageState extends State<SelectionPage> {
                   ),
                 );
               }),
-              const SizedBox(height: 8),
-              FilledButton.icon(onPressed: submitting ? null : submit, icon: const Icon(Icons.send), label: Text(submitting ? '提交中...' : '提交给我')),
+              const SizedBox(height: 90),
             ],
           ),
   );
