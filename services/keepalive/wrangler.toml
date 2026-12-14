@@ -1,0 +1,11 @@
+name = "kitchen-keepalive"
+main = "src/index.js"
+compatibility_date = "2026-12-14"
+
+# 每 6 小时唤醒一次 Supabase（免费版 7 天无活动才暂停，6 小时一次足够安全）
+# 免费额度：Worker 免费版每天 10 万次请求，这个用量可以忽略
+[triggers]
+crons = ["0 */6 * * *"]
+
+[observability]
+enabled = true

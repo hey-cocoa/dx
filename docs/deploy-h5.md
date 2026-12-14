@@ -162,7 +162,32 @@ npx wrangler pages deploy dist --project-name=kitchen-web
 
 ---
 
-## 七、日常维护与注意事项
+## 七、保持在线（防止免费项目被暂停）
+
+Supabase 免费项目 **7 天没有任何数据库活动就会自动暂停**，暂停后网页打开是空白/一直「加载中」，必须去 Dashboard 手动点 Restore。解决办法有两个：
+
+### 方案 A：定时唤醒（已配好，零成本）
+
+仓库里 `services/keepalive` 是一个 Cloudflare Worker，每 6 小时自动请求一次 Supabase 的 REST 接口，制造活动，项目就不会进入暂停状态。
+
+- Worker 地址：`https://kitchen-keepalive.proxylite-test.workers.dev`（浏览器打开会立刻 ping 一次，返回 JSON 表示成功）
+- 定时：`0 */6 * * *`（每 6 小时），配置在 `services/keepalive/wrangler.toml`
+- 重新部署：`cd services/keepalive && npx wrangler deploy`
+- 免费额度：Worker 免费每天 10 万次请求，这里每天 4 次，可以忽略
+
+> 注意：如果项目已经被暂停，Worker 的 ping 会失败（返回 526），**不能自动恢复**，仍需去 Dashboard 手动 Restore；但恢复之后有了它就不会再被暂停。
+
+### 方案 B：升级 Supabase Pro（$25/月）
+
+升级后项目不会暂停，还带自动备份（7 天）、更高额度。适合真正对外长期使用。
+
+### 方案 C：换不会休眠的数据库
+
+Neon / Turso / Cloudflare D1 等免费库不会「暂停等项目手动恢复」（Neon 是休眠后自动唤醒，首次访问慢约 1 秒）。但本项目的登录、权限、订单都依赖 Supabase Auth + RLS，迁移工作量较大，不建议在试用阶段折腾。
+
+---
+
+## 八、日常维护与注意事项
 
 - **免费项目会暂停**：Supabase 免费项目 7 天没有数据库活动会自动暂停，有人访问/下单后在后台点恢复即可，数据不会丢；长期不用时建议定期导出备份。
 - **备份**：免费层没有自动备份。可在 Supabase 后台 **Database → Backups** 手动备份，或用 `pg_dump` 定期导出 SQL。
